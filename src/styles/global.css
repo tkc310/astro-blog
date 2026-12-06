@@ -157,6 +157,13 @@ time,
   white-space: nowrap;
 }
 
+/* 目次や見出しからのページ内の移動をなめらかにする。動きを減らす設定のときは瞬時に移動する。 */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
     navigation: none;

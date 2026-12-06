@@ -32,6 +32,12 @@ const items = Astro.props.headings.filter((heading) => heading.depth === 2 || he
   }
 
   @media (width < 80rem) {
+    /* 目次や見出しのクリックで移動したとき、見出しが sticky バーの下に隠れないよう、バーの高さぶん下に止める。
+       バーの高さ = 1 行（--text-xs × 行の高さ 1.7）+ 上下の余白 + 下の線。 */
+    .with-toc :global(:is(h2, h3, h4, h5, h6)[id]) {
+      scroll-margin-top: calc(var(--text-xs) * 1.7 + var(--space-3) * 2 + 1px + var(--space-5));
+    }
+
     .toc-rail {
       position: sticky;
       top: 0;
