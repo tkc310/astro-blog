@@ -1,0 +1,215 @@
+---
+// ページの上端の水面（docs/specs/water-surface.md・ADR-0025）。ふだんは紙の白のまま止まっていて、
+// タップやスワイプをした場所から波紋が広がり、サイト名（[data-water-logo]）が波に合わせて揺れる。
+// 許したクライアント JS（rules/architecture.md）。操作されるまで WebGL を用意せず、水面が静まったら描くのを止める。
+---
+
+<div class="water" data-water aria-hidden="true"><canvas></canvas></div>
+
+<script>
+  import {
+    DROP_COUNT,
+    DROP_SIZE,
+    rippleHeight,
+    SETTLE_SECONDS,
+  } from "../lib/water/ripple";
+  import { FRAGMENT_SHADER, VERTEX_SHADER } from "../lib/water/shader";
+
+  const water = document.querySelector<HTMLElement>("[data-water]");
+  const canvas = water?.querySelector("canvas");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  if (water && canvas && !reduce.matches) {
+    const logo = document.querySelector<HTMLElement>("[data-water-logo]");
+    /** 1 枚に描く画素の上限。画面の大きな端末で重くしない。 */
+    const MAX_PIXELS = 1_600_000;
+    /** スワイプで次の波紋を置くまでの距離（水面の高さを 1 とする）と間隔（ミリ秒）。 */
+    const SWIPE_DISTANCE = 0.07;
+    const SWIPE_INTERVAL = 60;
+
+    const clock = () => performance.now() / 1000;
+    // 波紋。新しいものから DROP_COUNT 個をシェーダーに渡す（x, y, 生まれた時刻, 強さ）。
+    const drops = new Float32Array(DROP_COUNT * DROP_SIZE);
+    let next = 0;
+    let lastDrop = 0;
+    let last = 0;
+    let tau = Math.random() * 50;
+    let running = false;
+    let visible = true;
+    let draw: (() => void) | undefined;
+    let failed = false;
+
+    // 最初の操作で WebGL を用意する。読み込みの時点では何もしない（Lighthouse の TBT を延ばさない）。
+    const setup = () => {
+      const gl = canvas.getContext("webgl", {
+        antialias: false,
+        alpha: false,
+        powerPreference: "low-power",
+      });
+      if (!gl) return undefined;
+      const program = gl.createProgram();
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, VERTEX_SHADER],
+        [gl.FRAGMENT_SHADER, FRAGMENT_SHADER],
+      ] as const) {
+        const shader = gl.createShader(type);
+        if (!shader) return undefined;
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const position = gl.getAttribLocation(program, "p");
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+      const uniform = (name: string) => gl.getUniformLocation(program, name);
+      const uRes = uniform("uRes");
+      const uTime = uniform("uTime");
+      const uTau = uniform("uTau");
+      const uD = uniform("uD");
+
+      const render = () => {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(uRes, canvas.width, canvas.height);
+        gl.uniform1f(uTime, clock());
+        gl.uniform1f(uTau, tau);
+        gl.uniform4fv(uD, drops);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      const resize = () => {
+        const { clientWidth: width, clientHeight: height } = canvas;
+        const ratio = Math.min(
+          window.devicePixelRatio || 1,
+          2,
+          Math.sqrt(MAX_PIXELS / Math.max(1, width * height)),
+        );
+        canvas.width = Math.max(2, Math.round(width * ratio));
+        canvas.height = Math.max(2, Math.round(height * ratio));
+        render();
+      };
+      new ResizeObserver(resize).observe(canvas);
+      new IntersectionObserver((entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+      }).observe(water);
+      resize();
+      return render;
+    };
+
+    // サイト名の左右の端での水面の高さから、上下の動きと傾きを決める。位置は変えず、軽く揺らすだけ。
+    const sway = (t: number) => {
+      if (!logo) return;
+      const height = water.clientHeight;
+      const box = logo.getBoundingClientRect();
+      const top = water.getBoundingClientRect().top;
+      const y = 1 - (box.top + box.height / 2 - top) / height;
+      const left = rippleHeight(drops, box.left / height, y, t);
+      const right = rippleHeight(drops, box.right / height, y, t);
+      const clamp = (value: number, max: number) => Math.max(-max, Math.min(max, value));
+      logo.style.translate = `0 ${(-clamp((left + right) * 6, 3)).toFixed(2)}px`;
+      logo.style.rotate = `${clamp((right - left) * 9, 2).toFixed(2)}deg`;
+    };
+
+    // 波紋が生まれたら描き始め、水面が静まったら止める。止まっているあいだは何も動かさない。
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (now - lastDrop > SETTLE_SECONDS * 1000 + 100) {
+        running = false;
+        if (logo) logo.style.translate = logo.style.rotate = "";
+        draw?.();
+        return;
+      }
+      if (visible && !document.hidden) {
+        tau += dt * 0.6;
+        sway(clock());
+        draw?.();
+      }
+      requestAnimationFrame(loop);
+    };
+
+    const drop = (x: number, y: number, strength: number) => {
+      if (failed) return;
+      draw ??= setup();
+      if (!draw) {
+        failed = true;
+        return;
+      }
+      drops.set([x, y, clock(), strength], next * DROP_SIZE);
+      next = (next + 1) % DROP_COUNT;
+      lastDrop = performance.now();
+      if (!running) {
+        running = true;
+        last = lastDrop;
+        requestAnimationFrame(loop);
+      }
+    };
+
+    /** 水面の上の操作なら、水面の座標（左下が原点、高さが 1）を返す。リンクとボタンの上では波紋を立てない。 */
+    const locate = (event: PointerEvent): [number, number] | undefined => {
+      const box = water.getBoundingClientRect();
+      if (event.clientY >= box.bottom || event.clientY < box.top) return undefined;
+      if (event.target instanceof Element && event.target.closest("a, button, summary, input")) {
+        return undefined;
+      }
+      return [(event.clientX - box.left) / box.height, (box.bottom - event.clientY) / box.height];
+    };
+
+    // タップで大きな波紋、なぞる（スワイプ・マウスの移動）と小さな波紋が連なる。
+    let lastX = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    window.addEventListener(
+      "pointerdown",
+      (event) => {
+        const point = locate(event);
+        if (!point) return;
+        drop(point[0], point[1], 1);
+        [lastX, lastY] = point;
+        lastTime = performance.now();
+      },
+      { passive: true },
+    );
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        const now = performance.now();
+        if (now - lastTime < SWIPE_INTERVAL) return;
+        const point = locate(event);
+        if (!point) return;
+        if (Math.hypot(point[0] - lastX, point[1] - lastY) < SWIPE_DISTANCE) return;
+        drop(point[0], point[1], event.pointerType === "mouse" && !event.buttons ? 0.3 : 0.55);
+        [lastX, lastY] = point;
+        lastTime = now;
+      },
+      { passive: true },
+    );
+  }
+</script>
+
+<style>
+  .water {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: clamp(22rem, 62vh, 36rem);
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  @media print {
+    .water {
+      display: none;
+    }
+  }
+</style>

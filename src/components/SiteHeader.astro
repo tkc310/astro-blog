@@ -12,7 +12,7 @@ const links = [
 ---
 
 <header class="header">
-  <a class="name" href="/">{site.name}</a>
+  <a class="name" href="/" data-water-logo>{site.name}</a>
   <nav aria-label="サイト">
     <ul>
       {
@@ -37,12 +37,31 @@ const links = [
     padding-top: var(--space-7);
   }
 
+  /* サイト名は水面に浮かぶように、位置は変えずに軽く揺らす（docs/specs/water-surface.md）。 */
   .name {
+    display: inline-block;
+    animation: float 7s ease-in-out infinite alternate;
     color: var(--strong);
     font-size: var(--text-sm);
     font-weight: 600;
     letter-spacing: 0.14em;
     text-decoration: none;
+  }
+
+  @keyframes float {
+    from {
+      transform: translateY(-1px) rotate(-0.5deg);
+    }
+
+    to {
+      transform: translateY(1px) rotate(0.5deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .name {
+      animation: none;
+    }
   }
 
   ul {
