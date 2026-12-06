@@ -1,6 +1,7 @@
 ---
 // 目次。置き場所は WithToc が決める（docs/specs/design.md §4）。
 // 現在位置の強調だけ小さなスクリプトで行う（rules/architecture.md で許したクライアント JS）。
+// ページ内の移動のなめらかなスクロールは global.css、見出しが sticky バーに隠れない余白は WithToc。
 import type { MarkdownHeading } from "astro";
 
 interface Props {
@@ -30,9 +31,12 @@ const { items } = Astro.props;
 </details>
 
 <script>
-  // 画面に入っている見出しに対応する目次の項目へ aria-current を付け、スマホの sticky 見出しにも出す。
+  import { currentHeadingId } from "../lib/toc/current";
+
+  // 今読んでいる見出しに対応する目次の項目へ aria-current を付け、スマホの sticky バーにも出す。
+  // 今読んでいる見出しは、画面の上から 30% の線を越えた最後の見出し。次の見出しが線を越えるまで変えない。
   const toc = document.querySelector<HTMLDetailsElement>("[data-toc]");
-  if (toc && "IntersectionObserver" in window) {
+  if (toc) {
     const wide = window.matchMedia("(width >= 80rem)");
     const syncOpen = () => {
       toc.open = wide.matches;
@@ -45,29 +49,36 @@ const { items } = Astro.props;
     for (const link of toc.querySelectorAll<HTMLAnchorElement>("a[href^='#']")) {
       links.set(decodeURIComponent(link.hash.slice(1)), link);
     }
+    const headings = [...links.keys()]
+      .map((id) => document.getElementById(id))
+      .filter((heading) => heading !== null);
 
-    const setCurrent = (id: string | undefined) => {
+    let shown: string | undefined;
+    const update = () => {
+      const id = currentHeadingId(
+        headings.map((heading) => ({ id: heading.id, top: heading.getBoundingClientRect().top })),
+        window.innerHeight * 0.3,
+      );
+      if (id === shown) return;
+      shown = id;
       for (const link of links.values()) link.removeAttribute("aria-current");
       const link = id ? links.get(id) : undefined;
-      if (link) {
-        link.setAttribute("aria-current", "true");
-        if (current) current.textContent = link.textContent?.trim() ?? "";
-      } else if (current) {
-        current.textContent = "";
-      }
+      link?.setAttribute("aria-current", "true");
+      if (current) current.textContent = link?.textContent?.trim() ?? "";
     };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting);
-        setCurrent(visible[0]?.target.id);
-      },
-      { rootMargin: "0px 0px -70% 0px" },
-    );
-    for (const id of links.keys()) {
-      const heading = document.getElementById(id);
-      if (heading) observer.observe(heading);
-    }
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        update();
+      });
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    update();
 
     // スマホでは開いたまま追尾すると邪魔なので、項目を選んだら閉じる。
     toc.addEventListener("click", (event) => {
