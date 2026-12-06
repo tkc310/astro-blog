@@ -7,6 +7,7 @@
 | [specs/blog-replace.md](./specs/blog-replace.md)             | リプレイス全体の要件と技術スタック（実装前に書く指示書）                          |
 | [specs/microcms-migration.md](./specs/microcms-migration.md) | microCMS からの記事・画像・URL の移行の指示書                                     |
 | [specs/design.md](./specs/design.md)                         | デザイン（白地のシンプルなデザイン）の指示書                                      |
+| [specs/water-surface.md](./specs/water-surface.md)           | ページの上端の水面（触ると波紋が広がる）の指示書                                  |
 | [cms.md](./cms.md)                                           | 管理画面（Sveltia CMS）の仕組み。ログインと記事の追加・編集の流れ（シーケンス図） |
 | [writing-posts.md](./writing-posts.md)                       | 記事の投稿手順と注意点                                                            |
 | [improvement-loop.md](./improvement-loop.md)                 | 改善ループ（気づく → 記録する → 直す → 再発を防ぐ → 振り返る）                    |

@@ -9,6 +9,8 @@ const SERVER = "dist/server";
 const errors = [];
 /** ページに出す 1 枚の画像の大きさの上限。 */
 const MAX_IMAGE_BYTES = 200 * 1024;
+/** 1 ページが読むクライアント JS の上限（圧縮前）。目次・見出し・コピー・水面の 4 つで足りる量（ADR-0025）。 */
+const MAX_SCRIPT_BYTES = 16 * 1024;
 
 function fail(message) {
   errors.push(message);
@@ -218,6 +220,29 @@ for (const file of htmlFiles(DIST)) {
 
   // サイト内の画像はビルド結果にある。リンクカードの画像は、Astro のキャッシュから本文を戻すと
   // 落とされないことがある（ビルドは astro build --force で回す）。
+  // クライアント JS は許したものだけで、量を増やさない（rules/architecture.md）。
+  // JS を実行しない宣言（JSON-LD・Speculation Rules）は数えない。
+  let scriptBytes = 0;
+  // コードブロックは、コピー用の本文を属性（data-code）に持つ。その中の <script> は数えない。
+  const markup = html.replaceAll(/\bdata-code="[^"]*"/g, "");
+  for (const [, attributes, body] of markup.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    if (/\btype="(application\/ld\+json|speculationrules)"/.test(attributes)) continue;
+    const src = /\bsrc="([^"]*)"/.exec(attributes)?.[1];
+    if (!src) {
+      scriptBytes += Buffer.byteLength(body);
+    } else if (!src.startsWith("/") || src.startsWith("//")) {
+      fail(`${name}: 外部のスクリプトを読んでいます: ${src}`);
+    } else if (existsSync(join(DIST, src))) {
+      scriptBytes += statSync(join(DIST, src)).size;
+    } else {
+      fail(`${name}: スクリプトがビルド結果にありません: ${src}`);
+    }
+  }
+  if (scriptBytes > MAX_SCRIPT_BYTES)
+    fail(
+      `${name}: クライアント JS が ${(scriptBytes / 1024).toFixed(1)}KB あります（${MAX_SCRIPT_BYTES / 1024}KB まで）`,
+    );
+
   for (const [tag, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/(?!\/)[^"?#]*)[^>]*>/g)) {
     const file = join(DIST, decodeURIComponent(src));
     if (!existsSync(file)) {
