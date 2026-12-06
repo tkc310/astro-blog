@@ -52,7 +52,10 @@ if (Astro.cache.enabled) {
   <PageHeader title="私について" lead={author.description}>
     <p class="byline" slot="before">
       <img src={author.image.src} alt="" width="56" height="56" decoding="async" />
-      <span>{author.name}</span>
+      <span class="who">
+        <span class="real-name">{author.realName}</span>
+        <span>{author.name}</span>
+      </span>
     </p>
   </PageHeader>
 
@@ -114,6 +117,20 @@ if (Astro.cache.enabled) {
     color: var(--muted);
     font-size: var(--text-sm);
     letter-spacing: 0.12em;
+  }
+
+  /* 本名を上に、ハンドル名を下に小さく重ねる。 */
+  .who {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15em;
+    line-height: 1.4;
+  }
+
+  .real-name {
+    color: var(--ink);
+    font-size: var(--text-base);
+    letter-spacing: 0.06em;
   }
 
   .byline img {

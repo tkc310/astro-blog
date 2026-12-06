@@ -15,8 +15,10 @@ export const site = {
   author: {
     name: "tkc310",
     handle: "tkc310",
+    /** 本名。私について（/about）の題の上に、アイコンと並べて出す。 */
+    realName: "Takashi Sato",
     description:
-      "Web系エンジニアです。フルスタックTypescriptが好みですが他のLL言語も触れます。ハードコアな瞑想オタクです。",
+      "Web系エンジニアです。フルスタックTypescriptが得意ですが他のLL言語も触れます。趣味で瞑想をしています。",
     /** プロフィールの画像（public/）。私について・JSON-LD の Person.image に使う。 */
     image: { src: "/profile.webp", large: "/profile.png", width: 512, height: 512 },
     accounts: {
