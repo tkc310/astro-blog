@@ -84,6 +84,79 @@ for (const viewport of viewports) {
   await context.close();
 }
 
+// 水面（ADR-0025）: WebGL のコンテキストが失われて戻ったあとも、タップで波紋が立つこと。
+// iOS はアプリを裏に回すとコンテキストを失う。webglcontextlost で preventDefault しないと戻らない。
+{
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => failures.push(`水面: ${error.message}`));
+  await page.goto(`${base}/`, { waitUntil: "networkidle" });
+  // 水面のうち文字の無いところ（サイト名・ナビ・カテゴリより右下）を押す。
+  const tap = () => page.mouse.click(330, 230);
+  /** 水面の範囲で、白でない画素の割合。 */
+  const rippled = async () => {
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 340 } });
+    return page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      let colored = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if ((data[i] + data[i + 1] + data[i + 2]) / 3 < 250) colored++;
+      }
+      return colored / (data.length / 4);
+    }, png.toString("base64"));
+  };
+  await tap();
+  await page.waitForTimeout(600);
+  const before = await rippled();
+  const restored = await page.evaluate(async () => {
+    const canvas = document.querySelector("[data-water] canvas");
+    const extension = canvas?.getContext("webgl")?.getExtension("WEBGL_lose_context");
+    if (!canvas || !extension) return "WebGL が使えません";
+    const once = (type) =>
+      new Promise((resolve) => canvas.addEventListener(type, resolve, { once: true }));
+    const wasLost = once("webglcontextlost");
+    extension.loseContext();
+    await wasLost;
+    const wasRestored = once("webglcontextrestored");
+    try {
+      extension.restoreContext();
+    } catch (error) {
+      return String(error);
+    }
+    const timeout = new Promise((resolve) => setTimeout(() => resolve("timeout"), 3000));
+    return (await Promise.race([wasRestored.then(() => "ok"), timeout])) === "ok"
+      ? "ok"
+      : "コンテキストが戻りませんでした（webglcontextlost で preventDefault していない）";
+  });
+  if (restored !== "ok") {
+    failures.push(`水面: ${restored}`);
+  } else {
+    await page.waitForTimeout(10_500);
+    await tap();
+    await page.waitForTimeout(600);
+    const after = await rippled();
+    // 波紋が立つと水面の半分ほどが色づく（波紋の無いときは文字だけで 3% ほど）。
+    if (before < 0.2)
+      failures.push(`水面: 最初のタップで波紋が立ちませんでした（${before.toFixed(3)}）`);
+    else if (after < 0.2)
+      failures.push(
+        `水面: コンテキストが戻ったあと、タップで波紋が立ちませんでした（${after.toFixed(3)}）`,
+      );
+  }
+  await page.screenshot({ path: join(OUT, "water-sp.png") });
+  await context.close();
+}
+
 await browser.close();
 
 if (failures.length > 0) {

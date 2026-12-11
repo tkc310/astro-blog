@@ -37,7 +37,11 @@
     let running = false;
     let visible = true;
     let draw: (() => void) | undefined;
+    let resize: (() => void) | undefined;
     let failed = false;
+    /** WebGL のコンテキストが失われている（iOS でアプリを裏に回したときなど）。戻るまで描かない。 */
+    let lost = false;
+    let observed = false;
 
     // 最初の操作で WebGL を用意する。読み込みの時点では何もしない（Lighthouse の TBT を延ばさない）。
     const setup = () => {
@@ -80,7 +84,7 @@
         gl.uniform4fv(uD, drops);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
-      const resize = () => {
+      resize = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         const ratio = Math.min(
           window.devicePixelRatio || 1,
@@ -91,13 +95,31 @@
         canvas.height = Math.max(2, Math.round(height * ratio));
         render();
       };
-      new ResizeObserver(resize).observe(canvas);
-      new IntersectionObserver((entries) => {
-        visible = entries[0]?.isIntersecting ?? true;
-      }).observe(water);
+      // コンテキストを作り直すたびに setup を呼ぶので、監視は 1 度だけ置く。
+      if (!observed) {
+        observed = true;
+        new ResizeObserver(() => resize?.()).observe(canvas);
+        new IntersectionObserver((entries) => {
+          visible = entries[0]?.isIntersecting ?? true;
+        }).observe(water);
+      }
       resize();
       return render;
     };
+
+    // コンテキストが失われたら、戻せるように preventDefault し、戻ったら作り直して白い水面を描き直す。
+    // preventDefault しないとブラウザは戻さず、再読み込みまで波紋が立たない。
+    canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      lost = true;
+      draw = undefined;
+      resize = undefined;
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      lost = false;
+      draw = setup();
+      if (!draw) failed = true;
+    });
 
     // サイト名の左右の端での水面の高さから、上下の動きと傾きを決める。位置は変えず、軽く揺らすだけ。
     const sway = (t: number) => {
@@ -132,7 +154,7 @@
     };
 
     const drop = (x: number, y: number, strength: number) => {
-      if (failed) return;
+      if (failed || lost) return;
       draw ??= setup();
       if (!draw) {
         failed = true;
