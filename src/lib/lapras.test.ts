@@ -24,12 +24,30 @@ describe("parseActivities", () => {
     expect(parseActivities(data, 2).map((a) => a.date)).toEqual(["2026-03-01", "2026-02-01"]);
   });
 
+  test("時差や秒の小数が混ざっても、時刻の新しい順に並べる", () => {
+    const data = {
+      activities: [
+        activity("2026-10-19T23:00:00+09:00"),
+        activity("2026-10-19T15:00:00Z"),
+        activity("2026-10-19T12:00:00+09:00"),
+        activity("2026-10-19T12:00:00.500+09:00"),
+      ],
+    };
+    expect(parseActivities(data, 10).map((a) => a.date)).toEqual([
+      "2026-10-19T15:00:00Z",
+      "2026-10-19T23:00:00+09:00",
+      "2026-10-19T12:00:00.500+09:00",
+      "2026-10-19T12:00:00+09:00",
+    ]);
+  });
+
   test("形の違う項目と http(s) 以外の URL を除く", () => {
     const data = {
       activities: [
         activity("2026-01-01"),
         { title: "no url", date: "2026-01-02", type: "zenn" },
         { ...activity("2026-01-03"), url: "javascript:alert(1)" },
+        activity("日時でない"),
         null,
       ],
     };
