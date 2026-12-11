@@ -38,17 +38,21 @@ function isActivity(value: unknown): value is Activity {
     typeof item.url === "string" &&
     /^https?:\/\//.test(item.url) &&
     typeof item.date === "string" &&
+    !Number.isNaN(Date.parse(item.date)) &&
     typeof item.type === "string"
   );
 }
 
-/** API の応答から、形の正しい活動だけを新しい順に `limit` 件まで返す。 */
+/**
+ * API の応答から、形の正しい活動だけを新しい順に `limit` 件まで返す。
+ * 日時は文字列のまま比べず、時刻に直して比べる。時差（Z・+09:00）や秒の小数の有無が混ざると、文字列の順は時刻の順にならない。
+ */
 export function parseActivities(data: unknown, limit: number): Activity[] {
   const list = (data as { activities?: unknown } | null)?.activities;
   if (!Array.isArray(list)) return [];
   return list
     .filter(isActivity)
-    .toSorted((a, b) => b.date.localeCompare(a.date))
+    .toSorted((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, limit);
 }
 
