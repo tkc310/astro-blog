@@ -127,6 +127,9 @@ for (const viewport of viewports) {
     const wasLost = once("webglcontextlost");
     extension.loseContext();
     await wasLost;
+    // ブラウザは webglcontextlost を配り終えてから、戻してよいか（preventDefault したか）を記録する。
+    // それより先に restoreContext を呼ぶと、直したコードでも戻らないので、少し待つ。
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const wasRestored = once("webglcontextrestored");
     try {
       extension.restoreContext();
