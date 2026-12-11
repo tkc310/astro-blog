@@ -1,0 +1,32 @@
+name: Verify WebGL lost (temporary)
+on:
+  push:
+    branches: [verify/webgl-lost]
+jobs:
+  capture-on-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.21.2
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - run: make build
+      - name: Install Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/capture"
+          cp scripts/screenshots/capture.mjs "$RUNNER_TEMP/capture/"
+          cd "$RUNNER_TEMP/capture"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.64.1
+          npx playwright install --with-deps chromium
+      - name: Start preview server
+        run: |
+          pnpm exec astro preview --port 4321 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:4321/ && exit 0; sleep 1; done
+          exit 1
+      - name: Capture (main のコードに新しい検査を当てる)
+        run: scripts/ci-step.sh "screenshots" node "$RUNNER_TEMP/capture/capture.mjs" http://localhost:4321 "$RUNNER_TEMP/shots"
