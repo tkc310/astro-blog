@@ -15,7 +15,7 @@
 | 管理画面       | Sveltia CMS ＋ 認証の Worker（`sveltia-cms-auth`）                              |
 | 配信           | Cloudflare Workers（静的アセット）＋ Workers Builds（PR ごとのプレビュー）      |
 | 検査・テスト   | Vite+（`vp`。Oxlint・Oxfmt・Vitest）、`astro check`、Lighthouse CI              |
-| ツールの版     | Node.js 24（`.node-version`）、pnpm 12（`packageManager`）、mise（`mise.toml`） |
+| ツールの版     | Node.js 26（`.node-version`）、pnpm 12（`packageManager`）、mise（`mise.toml`） |
 
 判断の理由は [`docs/decisions/`](./docs/decisions/README.md)（ADR）にあります。
 
