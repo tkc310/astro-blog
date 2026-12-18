@@ -1,7 +1,7 @@
 # 0020 依存パッケージの版の上げ方（pnpm 12 に上げ、TypeScript は 6 系、@types/node は Node.js の版に合わせる）
 
 - 日付: 2026-10-20
-- 状態: 採用
+- 状態: 採用（Node.js と `@types/node` の版は → 0026）
 
 ## 背景
 

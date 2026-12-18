@@ -24,7 +24,7 @@
 | [0017](./0017-top-on-demand-with-cache.md)    | `/about` だけを Worker で描き、Cloudflare にキャッシュする（LAPRAS の活動一覧）       | 採用                   |
 | [0018](./0018-migrate-from-public-pages.md)   | 移行のデータは microCMS の API ではなく、旧サイトの公開ページから取る                 | 採用                   |
 | [0019](./0019-mise-toml.md)                   | ツールの版は `mise.toml` と `.node-version` に書き、`.tool-versions` は置かない       | 採用                   |
-| [0020](./0020-dependency-versions.md)         | pnpm は 12 に上げ、TypeScript は 6 系、`@types/node` は Node.js の版に合わせる        | 採用                   |
+| [0020](./0020-dependency-versions.md)         | pnpm は 12 に上げ、TypeScript は 6 系、`@types/node` は Node.js の版に合わせる        | 一部置き換え（→ 0026） |
 
 ## テンプレート
 
@@ -48,3 +48,4 @@
 | [0023](./0023-content-out-of-format-check.md) | 記事（`src/content/`）は整形の検査から外す | 採用 |
 | [0024](./0024-content-pr-and-publish.md) | 記事だけの PR は最低限の検査にし、管理画面の「公開」は自動マージでスクイズする | 採用 |
 | [0025](./0025-water-surface.md) | ページの上端に、触ると波紋が広がる水面を置く | 採用 |
+| [0026](./0026-node-26-lts.md) | Node.js を 26 系（LTS）の 26.15.1 に上げ、`@types/node` も 26 系にする | 採用 |
