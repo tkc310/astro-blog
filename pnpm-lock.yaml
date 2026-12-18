@@ -208,7 +208,7 @@ importers:
         specifier: ^0.9.10
         version: 0.9.10(@emnapi/runtime@1.11.3)(prettier@3.9.10)(typescript@6.0.3)
       '@types/node':
-        specifier: ^26.0.0
+        specifier: ^26.6.12
         version: 26.6.12
       '@types/unist':
         specifier: ^3.0.3
